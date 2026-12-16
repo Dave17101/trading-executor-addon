@@ -10,7 +10,6 @@ Grafik, dann Kennzahlen mit Erklärung, Positionen, Vorschläge, Regeln, Protoko
 
 import datetime as dt
 import html
-import json
 import math
 import threading
 import time
@@ -50,6 +49,10 @@ def usd(v, sign=False, dec=None):
     s = ("{:+,.%df}" if sign else "{:,.%df}") % dec
     s = s.format(v).replace(",", "X").replace(".", ",").replace("X", ".").replace("-", "−")
     return s + " $"
+
+
+def eur(v, sign=False, dec=None):
+    return usd(v, sign, dec)[:-2] + " €"
 
 
 def pct(v, sign=True, dec=1):
@@ -106,7 +109,7 @@ def align(hist, bench):
     return [(d, eq, b if b is not None else first_b) for d, eq, b in out]
 
 
-def chart_svg(series):
+def chart_svg(series, bench_label="S&amp;P 500 (SPY)", money=usd):
     """Linien-Grafik in Prozent seit Beginn des Ausschnitts. Beide Linien starten bei 0 %."""
     if len(series) < 2:
         return ('<p class="muted">Noch zu wenige Tage für eine Grafik. Sie füllt sich ab dem zweiten '
@@ -151,9 +154,9 @@ def chart_svg(series):
     # Hover: unsichtbare Spalten mit Tooltip je Tag
     colw = (W - L - R) / (n - 1)
     for i, (d, eq, _) in enumerate(series):
-        tip = "%s: Depot %s (%s)" % (ddmm(d), usd(eq), pct(dep[i]))
+        tip = "%s: Depot %s (%s)" % (ddmm(d), money(eq), pct(dep[i]))
         if spy[i] is not None:
-            tip += ", S&P 500 %s" % pct(spy[i])
+            tip += ", %s %s" % (html.unescape(bench_label), pct(spy[i]))
         g.append('<rect x="%.1f" y="%d" width="%.1f" height="%d" class="hit"><title>%s</title></rect>'
                  % (x(i) - colw / 2, T, colw, H - T - B, e(tip)))
     ld, ls = y(dep[-1]), y(spy[-1]) if spy[-1] is not None else None
@@ -161,22 +164,22 @@ def chart_svg(series):
         ls = ld + 16 if ls >= ld else ld - 16
     labels = '<text x="%.1f" y="%.1f" class="lbl">Dein Depot %s</text>' % (x(n - 1) + 9, ld + 4, pct(dep[-1]))
     if ls is not None:
-        labels += ('<text x="%.1f" y="%.1f" class="lbl2">S&amp;P 500 (SPY) %s</text>'
-                   % (x(n - 1) + 9, ls + 4, pct(spy[-1])))
+        labels += ('<text x="%.1f" y="%.1f" class="lbl2">%s %s</text>'
+                   % (x(n - 1) + 9, ls + 4, bench_label, pct(spy[-1])))
     return ('<svg viewBox="0 0 %d %d" width="100%%" role="img" aria-label="Depot gegen S&amp;P 500">%s'
             '<path d="%s" class="spy"/><path d="%s" class="dep"/>'
             '<circle cx="%.1f" cy="%.1f" r="4" class="depdot"/>%s</svg>'
             % (W, H, "".join(g), path(spy), path(dep), x(n - 1), ld, labels))
 
 
-def chart_block(series):
+def chart_block(series, prefix="r", **kw):
     if not series:
         return chart_svg([])
     ranges = [("w", "1 Woche", series[-6:]), ("m", "1 Monat", series[-22:]), ("a", "Seit Start", series)]
-    radios = "".join('<input type="radio" name="rng" id="r%s"%s hidden>' % (k, " checked" if k == "a" else "")
-                     for k, _, _ in ranges)
-    tabs = "".join('<label for="r%s">%s</label>' % (k, lab) for k, lab, _ in ranges)
-    panes = "".join('<div class="pane p%s">%s</div>' % (k, chart_svg(s)) for k, _, s in ranges)
+    radios = "".join('<input type="radio" name="%s" id="%s%s"%s hidden>'
+                     % (prefix, prefix, k, " checked" if k == "a" else "") for k, _, _ in ranges)
+    tabs = "".join('<label for="%s%s" class="t%s">%s</label>' % (prefix, k, k, lab) for k, lab, _ in ranges)
+    panes = "".join('<div class="pane p%s">%s</div>' % (k, chart_svg(s, **kw)) for k, _, s in ranges)
     return radios + '<div class="tabs">%s</div>%s' % (tabs, panes)
 
 
@@ -285,9 +288,15 @@ svg .lbl2{font-size:12px;fill:#666}svg .hit{fill:transparent}svg .hit:hover{fill
 .tabs{display:flex;gap:4px;justify-content:flex-end;margin:-28px 0 6px}
 .tabs label{font-size:12px;padding:3px 9px;border-radius:12px;border:1px solid #ddd;cursor:pointer}
 .pane{display:none}
-#rw:checked~.pw,#rm:checked~.pm,#ra:checked~.pa{display:block}
-#rw:checked~.tabs label[for=rw],#rm:checked~.tabs label[for=rm],#ra:checked~.tabs label[for=ra]
+input[id$=w]:checked~.pw,input[id$=m]:checked~.pm,input[id$=a]:checked~.pa{display:block}
+input[id$=w]:checked~.tabs .tw,input[id$=m]:checked~.tabs .tm,input[id$=a]:checked~.tabs .ta
 {background:#191919;color:#fff;border-color:#191919}
+.views{display:flex;gap:6px;margin-bottom:12px}
+.views label{padding:7px 14px;border-radius:8px;background:#fff;border:1px solid #ddd;cursor:pointer;font-weight:600;font-size:14px}
+.view{display:none}#vb:checked~.vb,#ve:checked~.ve{display:block}
+#vb:checked~.views .lb,#ve:checked~.views .le{background:#191919;color:#fff;border-color:#191919}
+.note{background:#eef4fc;border-radius:8px;padding:10px 12px;font-size:14px;margin-top:10px}
+.hint{font-size:12px;color:#555}.num{white-space:nowrap}
 table{width:100%;border-collapse:collapse}
 td,th{padding:6px 4px;border-bottom:1px solid #eee;font-size:14px;text-align:left}
 th{color:#666;font-weight:500;font-size:12px}
@@ -303,7 +312,8 @@ button{background:#c62828;color:#fff;border:0;padding:10px 16px;font-size:15px;b
 """
 
 
-def render(status, log, chart=None, chart_error=None, dry_run=False, proposal_lookup=None):
+def render(status, log, chart=None, chart_error=None, dry_run=False, proposal_lookup=None,
+           real=None, real_error=None):
     proposal_lookup = proposal_lookup or (lambda _id: None)
     chart = chart or {}
     lim = status["grenzen"]
@@ -412,6 +422,9 @@ def render(status, log, chart=None, chart_error=None, dry_run=False, proposal_lo
     return """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Trading</title>
 <style>%s</style></head><body><div class="wrap">%s
+<input type="radio" name="view" id="vb" hidden checked><input type="radio" name="view" id="ve" hidden>
+<div class="views"><label for="vb" class="lb">Bot (Spielgeld)</label><label for="ve" class="le">Mein echtes Depot</label></div>
+<div class="view vb">
 <div class="card"><div class="top"><div><div class="acct">%s</div>
 <div class="big">%s</div><div class="sub">%s</div></div><div class="pills">%s</div></div></div>
 <div class="card"><h3>Depot gegen S&amp;P 500</h3>%s
@@ -428,12 +441,89 @@ oder 3 %% unter seinen 50-Tage-Schnitt fällt.</div></div>
 <form method="post" action="stop" onsubmit="return confirm('Not-Aus auslösen?')">
 <div class="card stop"><div class="muted">Not-Aus storniert sofort alle offenen Orders und stoppt neue.
 Wieder einschalten geht nur per Telegram mit deiner PIN.</div><button>Not-Aus</button></div></form>
+</div><div class="view ve">%s</div>
 </div></body></html>""" % (CSS, banner, acct, usd(eq, dec=2), sub, "".join(pills), chart_html, kpi_html,
-                            pos_html, props, rules_html, log_rows)
+                            pos_html, props, rules_html, log_rows, render_real(real, real_error))
+
+
+BENCH_NAMES = {"VWCE.DE": "All-World-ETF"}
+
+
+def render_real(d, err=None):
+    """Echtes Depot (Trade Republic): nur Anzeige, Daten aus depot/status.json im privaten Repo."""
+    if not d:
+        why = ("Konnte die Daten nicht laden: %s" % e(err[:200])) if err else \
+            "Noch keine Daten. Die tägliche Analyse schreibt sie werktags gegen 14:15 Uhr."
+        return '<div class="card"><p class="muted">%s</p></div>' % why
+    bench = BENCH_NAMES.get(d.get("vergleich"), e(d.get("vergleich", "")))
+    head = ('<div class="card"><div class="acct">Dein echtes Depot bei <b>%s</b> · Bestand vom %s · '
+            'Kurse vom %s, %s Uhr</div><div class="big">%s</div>'
+            '<div class="sub">Seit Kauf <b class="%s">%s (%s)</b>. Heute <b class="%s">%s</b>.</div>'
+            % (e(d.get("broker", "")), ddmm(d.get("bestand_stand", "")), ddmm(d["zeit"][:10]), hm(d["zeit"]),
+               eur(d["wert_eur"], dec=2), cls(d["gv_eur"]), eur(d["gv_eur"], sign=True), pct(d["gv_pct"]),
+               cls(d["heute_eur"]), eur(d["heute_eur"], sign=True)))
+    if d.get("kommentar"):
+        head += '<div class="note">%s</div>' % e(d["kommentar"])
+    head += ('<div class="muted" style="margin-top:8px">Nur Anzeige: Der Bot handelt hier nichts, Orders gibst '
+             'du selbst in der App ein. Die Hinweise folgen festen Regeln und sind keine Anlageberatung.</div></div>')
+
+    series = []
+    for row in d.get("verlauf") or []:
+        try:
+            series.append((row[0], float(row[1]), float(row[2])))
+        except (ValueError, IndexError):
+            pass
+    chart = ('<div class="card"><h3>Depot gegen %s</h3>%s<div class="muted">Vergleich: Vanguard FTSE All-World (VWCE). Achtung: Sparplan-Einzahlungen '
+             'erhöhen den Depotwert, ohne dass das Rendite ist. Der Vergleich ist erst aussagekräftig, '
+             'wenn das berücksichtigt wird.</div></div>'
+             % (bench, chart_block(series, prefix="e", bench_label=bench, money=eur)))
+
+    rows = []
+    for p in d.get("positionen", []):
+        gv = p.get("gv_eur")
+        gvtxt = '<span class="%s">%s (%s)</span>' % (cls(gv), eur(gv, sign=True), pct(p["gv_pct"])) \
+            if gv is not None else "–"
+        hints = "<br>".join(e(h).replace(" %", "&nbsp;%") for h in p.get("hinweise", [])) or "–"
+        name = e(p["name"]) + (' <small class="muted">(Wert fest eingetragen)</small>' if p.get("manuell") else "")
+        rows.append('<tr><td><b>%s</b><br><small class="muted">%s</small></td><td class="num">%s</td><td class="num">%s</td>'
+                    '<td class="num">%s</td><td class="hint">%s</td></tr>'
+                    % (name, e(p.get("art", "")), eur(p["wert_eur"]), gvtxt, pct(p["anteil_pct"], sign=False),
+                       hints))
+    table = ('<div class="card"><h3>Positionen</h3><table><tr><th>Wert</th><th>Wert heute</th>'
+             '<th>Gewinn/Verlust seit Kauf</th><th>Anteil</th><th>Hinweise</th></tr>%s</table>'
+             '<div class="muted" style="margin-top:6px">Hinweise: Abwärtstrend = Kurs mehr als 3 %% unter dem '
+             'Durchschnitt der letzten 50 Tage. Klumpenrisiko = eine Einzelaktie über 20 %% des Depots. '
+             'Die 8-%%-Grenze ist die Verkaufsregel des Spielgeld-Bots, für langfristige Anlagen '
+             'ist sie nur ein Anhaltspunkt.</div></div>' % "".join(rows))
+    if d.get("fehler"):
+        table += '<div class="card muted">Keine Kurse für: %s</div>' % e("; ".join(d["fehler"]))
+    return head + chart + table
+
+
+class RealDepotCache:
+    """Liest depot/status.json aus dem privaten Repo, höchstens alle 15 Minuten."""
+
+    def __init__(self, gh):
+        self.gh = gh
+        self.lock = threading.Lock()
+        self.at, self.data, self.error = 0.0, None, None
+
+    def get(self):
+        if self.gh is None:
+            return None, "GitHub ist nicht eingerichtet"
+        with self.lock:
+            if time.time() - self.at > CHART_CACHE_SECONDS:
+                try:
+                    self.data, self.error = self.gh.read_json("depot/status.json"), None
+                except Exception as ex:
+                    self.error = str(ex)
+                self.at = time.time()
+            return self.data, self.error
 
 
 def serve(engine, port=8099):
     charts = ChartCache(engine.broker)
+    reals = RealDepotCache(engine.gh)
 
     class H(BaseHTTPRequestHandler):
         def _allowed(self):
@@ -449,8 +539,9 @@ def serve(engine, port=8099):
                 st = engine.status()
                 st["kopplungscode"] = engine.pairing_code
                 chart, err = charts.get()
+                real, rerr = reals.get()
                 body = render(st, engine.state.recent_log(100), chart, err, engine.dry_run,
-                              engine.state.proposal).encode()
+                              engine.state.proposal, real, rerr).encode()
             except Exception as ex:
                 body = ("<p>Status nicht verfügbar: %s</p>" % html.escape(str(ex))).encode()
             self.send_response(200)

@@ -372,6 +372,19 @@ class TestDashboard(unittest.TestCase):
         self.assertIn("NOT-AUS AKTIV", page)
         self.assertIn("nicht verfügbar", page)
 
+    def test_real_depot_view(self):
+        from dashboard import render_real
+        real = {"zeit": "2026-12-16T19:00:00+00:00", "broker": "Trade Republic", "bestand_stand": "2026-12-16",
+                "vergleich": "VWCE.DE", "wert_eur": 1000.0, "gv_eur": -50.0, "gv_pct": -4.8, "heute_eur": 3.0,
+                "positionen": [{"name": "Test AG", "art": "Aktie", "wert_eur": 1000.0, "gv_eur": -50.0,
+                                "gv_pct": -4.8, "anteil_pct": 100.0, "hinweise": ["Klumpenrisiko"]}],
+                "verlauf": [["2026-12-15", "990", "160"], ["2026-12-16", "1000", "161"]], "kommentar": "<b>x</b>"}
+        page = render_real(real)
+        self.assertIn("Test AG", page)
+        self.assertIn("1.000,00 €", page)
+        self.assertIn("&lt;b&gt;x", page)          # Kommentar wird escaped
+        self.assertIn("Noch keine Daten", render_real(None))
+
 
 if __name__ == "__main__":
     unittest.main()
