@@ -1,5 +1,4 @@
-ARG BUILD_FROM=python:3.12-alpine
-FROM ${BUILD_FROM}
+FROM docker.io/library/python:3.12-alpine
 # Nur Python-Standardbibliothek, keine Fremdpakete.
 WORKDIR /app
 COPY app/ /app/
