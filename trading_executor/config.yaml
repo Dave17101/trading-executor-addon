@@ -1,0 +1,46 @@
+name: Trading Executor
+version: "0.2.0"
+slug: trading_executor
+description: Prüft Order-Vorschläge, holt die Freigabe per Telegram ein und handelt bei Alpaca (nur Paper).
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+watchdog: false
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:chart-line
+panel_title: Trading
+options:
+  dry_run: true
+  alpaca_key_id: ""
+  alpaca_secret: ""
+  telegram_token: ""
+  telegram_chat_id: 0
+  github_repo: ""
+  github_token: ""
+  max_position_pct: 10
+  min_cash_pct: 20
+  max_order_usd: 1000
+  max_orders_per_day: 5
+  max_daily_loss_pct: 2
+  approval_minutes: 120
+  blocked_symbols: []
+schema:
+  dry_run: bool
+  alpaca_key_id: password
+  alpaca_secret: password
+  telegram_token: password
+  telegram_chat_id: int?
+  github_repo: str
+  github_token: password
+  max_position_pct: float(1,20)
+  min_cash_pct: float(10,100)
+  max_order_usd: float(1,2000)
+  max_orders_per_day: int(1,10)
+  max_daily_loss_pct: float(0.1,5)
+  approval_minutes: int(1,240)
+  blocked_symbols:
+    - str
