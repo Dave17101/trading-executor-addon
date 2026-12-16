@@ -1,5 +1,5 @@
 name: Trading Executor
-version: "0.2.2"
+version: "0.2.3"
 slug: trading_executor
 description: Prüft Order-Vorschläge, holt die Freigabe per Telegram ein und handelt bei Alpaca (nur Paper).
 arch:

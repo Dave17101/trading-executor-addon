@@ -329,5 +329,19 @@ class TestAuto(Base):
         self.assertFalse(self.state.auto_mode)
 
 
+class TestSecrets(unittest.TestCase):
+    def test_telegram_token_redacted(self):
+        from clients import redact
+        url = "https://api.telegram.org/bot123456789:AAHsecretSECRETsecret_-x/getUpdates?offset=1"
+        out = redact(url)
+        self.assertNotIn("AAHsecret", out)
+        self.assertEqual(out, "https://api.telegram.org/bot***/getUpdates")
+
+    def test_other_urls_unchanged(self):
+        from clients import redact
+        self.assertEqual(redact("https://paper-api.alpaca.markets/v2/account"),
+                         "https://paper-api.alpaca.markets/v2/account")
+
+
 if __name__ == "__main__":
     unittest.main()

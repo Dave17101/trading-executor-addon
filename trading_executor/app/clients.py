@@ -5,6 +5,7 @@ Nur Python-Standardbibliothek. Schlüssel werden nie geloggt.
 
 import base64
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,6 +17,14 @@ TIMEOUT = 20
 
 class HttpError(RuntimeError):
     pass
+
+
+_SECRET_IN_URL = re.compile(r"/bot[^/]+/")
+
+
+def redact(url):
+    """Entfernt Query und den Telegram-Bot-Token aus einer URL fürs Protokoll."""
+    return _SECRET_IN_URL.sub("/bot***/", url.split("?")[0])
 
 
 def _request(method, url, headers=None, body=None, timeout=TIMEOUT):
@@ -31,9 +40,9 @@ def _request(method, url, headers=None, body=None, timeout=TIMEOUT):
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
         detail = e.read()[:300].decode("utf-8", "replace")
-        raise HttpError("%s %s -> %s %s" % (method, url.split("?")[0], e.code, detail))
+        raise HttpError("%s %s -> %s %s" % (method, redact(url), e.code, detail))
     except urllib.error.URLError as e:
-        raise HttpError("%s %s -> %s" % (method, url.split("?")[0], e.reason))
+        raise HttpError("%s %s -> %s" % (method, redact(url), e.reason))
 
 
 # ---------------------------------------------------------------- Alpaca
@@ -51,7 +60,8 @@ class Alpaca:
     def account(self):
         a = self._get("/v2/account")
         return {"equity": float(a["equity"]), "last_equity": float(a["last_equity"]),
-                "cash": float(a["cash"]), "status": a.get("status")}
+                "cash": float(a["cash"]), "status": a.get("status"),
+                "account_number": a.get("account_number", "")}
 
     def positions(self):
         out = {}
@@ -90,6 +100,7 @@ class Telegram:
     def __init__(self, token, chat_id):
         if not token:
             raise ValueError("Telegram-Token fehlt")
+        self.token = token
         self._base = "https://api.telegram.org/bot%s/" % token
         self.chat_id = int(chat_id or 0)   # 0 = noch nicht gekoppelt
         self.offset = 0

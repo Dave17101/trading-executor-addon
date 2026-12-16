@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import sys
 import threading
 import time
@@ -19,6 +20,7 @@ STATUS_EVERY = 15 * 60
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("trading")
+TELEGRAM_TOKEN_RE = re.compile(r"^\d{5,}:[A-Za-z0-9_-]{30,}$")
 
 
 def load():
@@ -26,7 +28,11 @@ def load():
         opts = json.load(fh)
     limits = limits_from_options(opts)
     broker = Alpaca(opts.get("alpaca_key_id", ""), opts.get("alpaca_secret", ""))
-    tg = Telegram(opts.get("telegram_token", ""), opts.get("telegram_chat_id", 0))
+    token = opts.get("telegram_token", "")
+    if not TELEGRAM_TOKEN_RE.match(token or ""):
+        log.error("telegram_token hat nicht das Format Zahl:Zeichenkette (Token von BotFather). "
+                  "Steht vielleicht ein anderer Schlüssel in diesem Feld? Telegram bleibt aus.")
+    tg = Telegram(token, opts.get("telegram_chat_id", 0))
     gh = None
     if opts.get("github_token"):
         gh = GitHub(opts["github_token"], opts.get("github_repo", ""))
@@ -56,14 +62,19 @@ def main():
         sys.exit(1)
 
     acct = eng.broker.account()  # prüft den Schlüssel gegen das Paper-Konto
-    log.info("Verbunden mit Alpaca Paper, Depot %.2f USD, Trockenlauf=%s", acct["equity"], eng.dry_run)
+    log.info("Verbunden mit Alpaca Paper, Konto …%s, Depot %.2f USD, Trockenlauf=%s",
+             str(acct.get("account_number", ""))[-4:], acct["equity"], eng.dry_run)
     eng.state.log("START", trockenlauf=eng.dry_run, grenzen=str(eng.limits))
     if eng.pairing_code:
         log.info("Telegram noch nicht gekoppelt. Schicke deinem Bot: /start %s", eng.pairing_code)
-    eng.tg.send("▶️ Trading-Programm gestartet (Paper%s). /hilfe für Befehle."
-                % (", Trockenlauf" if eng.dry_run else ""))
+    try:
+        eng.tg.send("▶️ Trading-Programm gestartet (Paper%s). /hilfe für Befehle."
+                    % (", Trockenlauf" if eng.dry_run else ""))
+    except Exception as e:  # Telegram-Fehler darf den Start nicht verhindern
+        log.warning("Telegram nicht erreichbar: %s", e)
     serve(eng)
-    threading.Thread(target=telegram_loop, args=(eng,), daemon=True).start()
+    if TELEGRAM_TOKEN_RE.match(eng.tg.token or ""):
+        threading.Thread(target=telegram_loop, args=(eng,), daemon=True).start()
 
     last_status = 0.0
     while True:
