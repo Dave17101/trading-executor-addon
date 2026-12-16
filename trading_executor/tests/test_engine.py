@@ -263,6 +263,13 @@ class TestEmergency(Base):
         self.assertFalse(self.state.pin_is_set())
 
 
+class TestNoGitHub(Base):
+    def test_runs_without_github(self):
+        self.eng.gh = None
+        self.assertEqual(self.eng.poll_proposals(), 0)
+        self.eng.publish_status()
+
+
 class TestPairing(unittest.TestCase):
     def setUp(self):
         self.state = State(os.path.join(tempfile.mkdtemp(), "t.db"))

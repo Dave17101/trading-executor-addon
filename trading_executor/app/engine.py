@@ -78,6 +78,8 @@ class Engine:
 
     # ------------------------------------------------------------ Vorschläge
     def poll_proposals(self):
+        if self.gh is None:
+            return 0
         day = today()
         doc = self.gh.read_json("proposals/%s.json" % day)
         if not doc:
@@ -299,4 +301,6 @@ class Engine:
         return "\n".join(lines)
 
     def publish_status(self):
+        if self.gh is None:
+            return
         self.gh.write_json("status/latest.json", self.status(), "Status-Update vom NUC")

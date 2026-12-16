@@ -27,7 +27,11 @@ def load():
     limits = limits_from_options(opts)
     broker = Alpaca(opts.get("alpaca_key_id", ""), opts.get("alpaca_secret", ""))
     tg = Telegram(opts.get("telegram_token", ""), opts.get("telegram_chat_id", 0))
-    gh = GitHub(opts.get("github_token", ""), opts.get("github_repo", ""))
+    gh = None
+    if opts.get("github_token"):
+        gh = GitHub(opts["github_token"], opts.get("github_repo", ""))
+    else:
+        log.warning("Kein GitHub-Token: Vorschläge werden nicht abgeholt, Status nicht geschrieben.")
     return Engine(State(DB), limits, broker, tg, gh, dry_run=bool(opts.get("dry_run", True)))
 
 
