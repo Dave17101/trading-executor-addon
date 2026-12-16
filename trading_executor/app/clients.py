@@ -4,6 +4,7 @@ Nur Python-Standardbibliothek. Schlüssel werden nie geloggt.
 """
 
 import base64
+import datetime as dt
 import json
 import re
 import urllib.error
@@ -77,6 +78,23 @@ class Alpaca:
     def last_price(self, symbol):
         d = self._get("/v2/stocks/%s/trades/latest" % urllib.parse.quote(symbol), base=DATA_BASE_URL)
         return float(d["trade"]["p"])
+
+    def portfolio_history(self, period="1A"):
+        """Depotwert je Handelstag: Liste von (datum_iso, wert). Tage ohne Wert fehlen."""
+        d = self._get("/v2/account/portfolio/history?period=%s&timeframe=1D"
+                      % urllib.parse.quote(period)) or {}
+        out = []
+        for ts, eq in zip(d.get("timestamp") or [], d.get("equity") or []):
+            if eq:
+                out.append((dt.datetime.fromtimestamp(ts, dt.timezone.utc).date().isoformat(), float(eq)))
+        return out
+
+    def daily_closes(self, symbol, start):
+        """Schlusskurse je Tag ab start (YYYY-MM-DD), kostenloser IEX-Datenstrom."""
+        q = urllib.parse.urlencode({"timeframe": "1Day", "start": start, "feed": "iex",
+                                    "adjustment": "all", "limit": 1000})
+        d = self._get("/v2/stocks/%s/bars?%s" % (urllib.parse.quote(symbol), q), base=DATA_BASE_URL) or {}
+        return [(b["t"][:10], float(b["c"])) for b in d.get("bars") or []]
 
     def clock(self):
         return self._get("/v2/clock")

@@ -343,5 +343,48 @@ class TestSecrets(unittest.TestCase):
                          "https://paper-api.alpaca.markets/v2/account")
 
 
+class TestDashboard(unittest.TestCase):
+    STATUS = {"zeit": "2026-12-16T14:42:00+00:00", "modus": "freigabe", "not_aus": False,
+              "depotwert": 10100.0, "vortag": 10050.0, "bargeld": 9000.0, "tagesverlust_pct": -0.5,
+              "positionen": {"MSFT": {"qty": 2, "market_value": 1100.0, "unrealized_pl": 50.0}},
+              "vorschlaege_heute": [], "grenzen": Limits().__dict__ | {"blocked_symbols": []}}
+
+    def test_berlin_time(self):
+        from dashboard import hm
+        self.assertEqual(hm("2026-12-16T14:42:00+00:00"), "15:42")   # Winterzeit
+        self.assertEqual(hm("2026-07-01T14:42:00+00:00"), "16:42")   # Sommerzeit
+
+    def test_align_fills_missing_benchmark_days(self):
+        from dashboard import align
+        out = align([("2026-12-01", 100.0), ("2026-12-02", 101.0)], [("2026-12-01", 50.0)])
+        self.assertEqual(out[1], ("2026-12-02", 101.0, 50.0))
+
+    def test_render_with_and_without_chart(self):
+        from dashboard import align, render
+        hist = [("2026-12-0%d" % d, 10000.0 + d * 20) for d in range(1, 8)]
+        spy = [(d, 600.0 + i) for i, (d, _) in enumerate(hist)]
+        page = render(dict(self.STATUS), [], {"konto": "AXGW", "hist": hist, "series": align(hist, spy)},
+                      None, True)
+        self.assertIn("…AXGW", page)
+        self.assertIn("<svg", page)
+        self.assertIn("Trockenlauf", page)
+        page = render(dict(self.STATUS, not_aus=True), [], {}, "Netzfehler", False)
+        self.assertIn("NOT-AUS AKTIV", page)
+        self.assertIn("nicht verfügbar", page)
+
+    def test_real_depot_view(self):
+        from dashboard import render_real
+        real = {"zeit": "2026-12-16T19:00:00+00:00", "broker": "Trade Republic", "bestand_stand": "2026-12-16",
+                "vergleich": "VWCE.DE", "wert_eur": 1000.0, "gv_eur": -50.0, "gv_pct": -4.8, "heute_eur": 3.0,
+                "positionen": [{"name": "Test AG", "art": "Aktie", "wert_eur": 1000.0, "gv_eur": -50.0,
+                                "gv_pct": -4.8, "anteil_pct": 100.0, "hinweise": ["Klumpenrisiko"]}],
+                "verlauf": [["2026-12-15", "990", "160"], ["2026-12-16", "1000", "161"]], "kommentar": "<b>x</b>"}
+        page = render_real(real)
+        self.assertIn("Test AG", page)
+        self.assertIn("1.000,00 €", page)
+        self.assertIn("&lt;b&gt;x", page)          # Kommentar wird escaped
+        self.assertIn("Noch keine Daten", render_real(None))
+
+
 if __name__ == "__main__":
     unittest.main()
